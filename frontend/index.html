@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>⚖️ Ultra-Stylish Tax Registry dApp</title>
+  
+  <!-- Ethers v5 (reliable UMD build) -->
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <!-- Lottie animations -->
+  <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
+
+  <style>
+    :root{
+      --bg1:#0f0c29; --bg2:#302b63; --bg3:#24243e;
+      --primary:#00e5ff; --accent:#8a2be2; --success:#2ecc71; --warn:#f39c12; --danger:#ff4757;
+      --glass:rgba(255,255,255,0.08);
+      --text:#eaf6ff; --muted:#a9c1d9; --card:#0b1020; --shadow:0 30px 60px rgba(0,0,0,.45);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif; color:var(--text);
+      background: radial-gradient(1200px 800px at 10% 10%, #1d134a 0%, transparent 60%),
+                  radial-gradient(1200px 800px at 90% 20%, #002e5e 0%, transparent 60%),
+                  linear-gradient(135deg, var(--bg1), var(--bg2), var(--bg3));
+      overflow-x:hidden;
+    }
+
+    /* Animated particle background */
+    canvas#bg{position:fixed; inset:0; width:100%; height:100%; z-index:0;}
+
+    /* Layout */
+    .wrap{position:relative; z-index:1; display:grid; grid-template-columns:260px 1fr; min-height:100vh}
+
+    /* Sidebar */
+    .side{
+      padding:24px; backdrop-filter:blur(16px); background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border-right:1px solid rgba(255,255,255,.08);
+    }
+    .brand{display:flex; align-items:center; gap:12px; font-weight:800; letter-spacing:.5px}
+    .brand .orb{width:38px; height:38px; border-radius:50%; background:conic-gradient(from 120deg, var(--primary), var(--accent), #6ef3a5, var(--primary)); box-shadow:0 0 30px rgba(0,229,255,.4)}
+    .nav{margin-top:28px; display:flex; flex-direction:column; gap:10px}
+    .nav button{
+      all:unset; padding:12px 14px; border-radius:12px; cursor:pointer; color:var(--text);
+      background:transparent; border:1px solid transparent; transition:.25s ease; font-weight:600;
+    }
+    .nav button:hover{background:var(--glass); transform:translateX(6px)}
+    .nav button.active{border-color:rgba(255,255,255,.2); background:rgba(255,255,255,.08); box-shadow:0 6px 20px rgba(0,0,0,.25)}
+
+    /* Main */
+    .main{position:relative; padding:28px}
+    .topbar{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px}
+    .status{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+    .badge{padding:8px 12px; border-radius:999px; background:var(--glass); border:1px solid rgba(255,255,255,.14); font-weight:600}
+
+    .connect{
+      position:relative; border:none; padding:12px 18px; border-radius:14px; cursor:pointer; font-weight:800; letter-spacing:.3px;
+      color:#09131f; background:linear-gradient(135deg, #6ef3a5, #00e5ff); box-shadow:0 12px 28px rgba(0,229,255,.25), inset 0 0 0 1px rgba(255,255,255,.35);
+      transition:.25s ease; transform:translateZ(0);
+    }
+    .connect:hover{transform:translateY(-2px); box-shadow:0 22px 40px rgba(0,229,255,.35)}
+
+    /* Grid cards */
+    .grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:18px; align-items:stretch}
+    .card{
+      position:relative; background:var(--glass); border:1px solid rgba(255,255,255,.1); border-radius:18px; padding:20px; box-shadow:var(--shadow);
+      transform-style:preserve-3d; perspective:1000px; transition:transform .35s ease, box-shadow .35s ease;
+    }
+    .card:hover{transform:rotateX(3deg) rotateY(-3deg) translateY(-4px); box-shadow:0 40px 80px rgba(0,0,0,.45)}
+    .card h3{margin:0 0 14px; font-size:18px; letter-spacing:.3px}
+    .card .hint{color:var(--muted); font-size:12px; margin-bottom:10px}
+
+    .row{display:flex; gap:10px; align-items:center}
+    .row.stretch > *{flex:1}
+    label{display:block; font-size:12px; color:var(--muted); margin:10px 2px 6px}
+    input, select{
+      width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.15); background:rgba(7,15,36,.6); color:var(--text);
+      outline:none; transition:.2s;
+    }
+    input:focus{border-color:var(--primary); box-shadow:0 0 0 4px rgba(0,229,255,.15)}
+
+    .btn{
+      border:none; padding:12px 16px; border-radius:12px; cursor:pointer; font-weight:700; letter-spacing:.2px; color:#06121e;
+      background:linear-gradient(135deg, #8a2be2, #00e5ff); box-shadow:0 12px 30px rgba(138,43,226,.25);
+      transition:.2s; display:inline-flex; align-items:center; gap:8px; justify-content:center
+    }
+    .btn:hover{transform:translateY(-2px)}
+    .btn.secondary{background:linear-gradient(135deg, #6ef3a5, #2ecc71); box-shadow:0 12px 30px rgba(46,204,113,.25)}
+    .btn.warn{background:linear-gradient(135deg, #ffb703, #ff4757); box-shadow:0 12px 30px rgba(255,71,87,.25)}
+
+    .output{margin-top:16px; padding:12px 14px; background:rgba(5,16,35,.65); border:1px solid rgba(255,255,255,.1); border-radius:12px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color:#b6e3ff}
+
+    /* Toast */
+    .toast{position:fixed; bottom:24px; right:24px; max-width:360px; background:rgba(0,0,0,.65); color:#fff; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.14); box-shadow:var(--shadow); opacity:0; transform:translateY(20px); transition:.25s}
+    .toast.show{opacity:1; transform:translateY(0)}
+
+    /* Loader */
+    .loader{width:22px; height:22px; border:3px solid rgba(255,255,255,.2); border-top-color:#fff; border-radius:50%; animation:spin .9s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* Section switcher (for subtle entrance) */
+    .fade-in{animation:fade .45s ease}
+    @keyframes fade{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+
+    /* Footer */
+    .foot{margin-top:20px; display:flex; gap:10px; align-items:center; color:var(--muted); font-size:12px}
+  </style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+
+  <div class="wrap">
+    <!-- Sidebar -->
+    <aside class="side">
+      <div class="brand">
+        <div class="orb"></div>
+        <div>
+          <div style="font-size:14px; color:var(--muted);">Blockchain</div>
+          <div style="font-size:18px">Tax Registry</div>
+        </div>
+      </div>
+
+      <div style="margin-top:18px; border-top:1px solid rgba(255,255,255,.08)"></div>
+
+      <nav class="nav" id="nav">
+        <button class="active" data-target="register">📝 Register</button>
+        <button data-target="pay">💰 Pay Tax</button>
+        <button data-target="lookup">📊 Look Up Taxpayer</button>
+        <button data-target="admin">🏦 Admin</button>
+      </nav>
+
+      <div class="foot">
+        <lottie-player src="https://assets10.lottiefiles.com/packages/lf20_touohxv0.json" background="transparent" speed="1" style="width:42px;height:42px" loop autoplay></lottie-player>
+        <div>Secure • On‑chain • Stylish</div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <div class="topbar">
+        <div class="status">
+          <div class="badge" id="net">Network: —</div>
+          <div class="badge" id="acct">Account: —</div>
+          <div class="badge" id="bal">Balance: —</div>
+        </div>
+        <button id="connect" class="connect">🔗 Connect Wallet</button>
+      </div>
+
+      <section class="grid" id="views">
+        <!-- REGISTER -->
+        <div class="card fade-in" id="register">
+          <h3>📝 Register Taxpayer</h3>
+          <div class="hint">Your on‑chain identity will be the <strong>connected wallet address</strong>. We also capture a display name and an address label for your records.</div>
+          <label for="regName">Full Name</label>
+          <input id="regName" placeholder="e.g., Mohan Rao" />
+          <label for="regLabelAddr">Address (label)</label>
+          <input id="regLabelAddr" placeholder="e.g., Hyderabad, Telangana" />
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btnRegister">Register</button>
+            <button class="btn secondary" id="btnWhoAmI">Use My Wallet →</button>
+          </div>
+          <div class="output" id="outRegister">Awaiting action…</div>
+        </div>
+
+        <!-- PAY -->
+        <div class="card" id="pay" style="display:none">
+          <h3>💰 Pay Tax</h3>
+          <div class="hint">Send ETH to <em>payTax()</em>. This updates your total on the contract.</div>
+          <label for="amt">Amount (ETH)</label>
+          <input id="amt" type="number" step="0.0001" placeholder="0.05" />
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btnPay">Pay Now</button>
+            <button class="btn secondary" id="btnMax">Quick +0.01</button>
+          </div>
+          <div class="output" id="outPay">Awaiting action…</div>
+        </div>
+
+        <!-- LOOKUP -->
+        <div class="card" id="lookup" style="display:none">
+          <h3>📊 Get Taxpayer Details</h3>
+          <div class="hint">Query any address using <em>getTaxpayer(address)</em>.</div>
+          <label for="qAddr">Wallet Address</label>
+          <input id="qAddr" placeholder="0x…" />
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btnLookup">Lookup</button>
+            <button class="btn secondary" id="btnLookupMe">Use My Wallet →</button>
+          </div>
+          <div class="output" id="outLookup">Awaiting query…</div>
+        </div>
+
+        <!-- ADMIN -->
+        <div class="card" id="admin" style="display:none">
+          <h3>🏦 Admin Withdraw</h3>
+          <div class="hint">Only the <em>admin()</em> address can withdraw.</div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn warn" id="btnWithdraw">Withdraw</button>
+            <div id="adminSpin" class="loader" style="display:none"></div>
+          </div>
+          <div class="output" id="outAdmin">Awaiting action…</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /********************** CONFIG **********************/
+    const CONTRACT_ADDRESS = "0xDB055A27426e69B3fFBa074323eb2A4d55761dE4";
+    const CONTRACT_ABI = [
+      { "inputs": [], "name": "payTax", "outputs": [], "stateMutability": "payable", "type": "function" },
+      { "inputs": [{ "internalType": "string", "name": "_name", "type": "string" }], "name": "registerTaxpayer", "outputs": [], "stateMutability": "nonpayable", "type": "function" },
+      { "inputs": [], "stateMutability": "nonpayable", "type": "constructor" },
+      { "inputs": [], "name": "withdraw", "outputs": [], "stateMutability": "nonpayable", "type": "function" },
+      { "inputs": [], "name": "admin", "outputs": [{ "internalType": "address", "name": "", "type": "address" }], "stateMutability": "view", "type": "function" },
+      { "inputs": [{ "internalType": "address", "name": "_addr", "type": "address" }], "name": "getTaxpayer", "outputs": [{ "internalType": "string", "name": "", "type": "string" }, { "internalType": "uint256", "name": "", "type": "uint256" }], "stateMutability": "view", "type": "function" },
+      { "inputs": [{ "internalType": "address", "name": "", "type": "address" }], "name": "taxpayers", "outputs": [{ "internalType": "string", "name": "name", "type": "string" }, { "internalType": "uint256", "name": "totalPaid", "type": "uint256" }], "stateMutability": "view", "type": "function" }
+    ];
+
+    /********************** STATE **********************/
+    let provider, signer, contract;
+
+    const $ = (id) => document.getElementById(id);
+    const fmt = (v) => Number(v).toLocaleString(undefined, {maximumFractionDigits: 6});
+
+    function toast(msg){
+      const el = $("toast");
+      el.textContent = msg; el.classList.add("show");
+      setTimeout(()=> el.classList.remove("show"), 2400);
+    }
+
+    function setOutput(id, html){ $(id).innerHTML = html; }
+
+    function short(addr){ return addr ? addr.slice(0,6)+"…"+addr.slice(-4) : "—"; }
+
+    /********************** METAMASK HANDLERS **********************/
+    async function connect(){
+      if(!window.ethereum){
+        toast("MetaMask not found. Install it from metamask.io");
+        window.open("https://metamask.io", "_blank");
+        return;
+      }
+      try{
+        // any network: allows seamless chainChanged events
+        provider = new ethers.providers.Web3Provider(window.ethereum, 'any');
+        await provider.send('eth_requestAccounts', []); // must be in user gesture
+        signer   = provider.getSigner();
+        contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+        const [acc] = await provider.listAccounts();
+        const net = await provider.getNetwork();
+        const bal = await provider.getBalance(acc);
+
+        $("acct").textContent = `Account: ${short(acc)}`;
+        $("net").textContent  = `Network: ${net.name} (#${net.chainId})`;
+        $("bal").textContent  = `Balance: ${fmt(ethers.utils.formatEther(bal))} ETH`;
+        toast("Wallet connected ✅");
+
+        // listeners
+        window.ethereum.removeAllListeners('accountsChanged');
+        window.ethereum.removeAllListeners('chainChanged');
+        window.ethereum.on('accountsChanged', async (accounts)=>{
+          if(!accounts.length){ toast('Disconnected'); return; }
+          const bal = await provider.getBalance(accounts[0]);
+          $("acct").textContent = `Account: ${short(accounts[0])}`;
+          $("bal").textContent  = `Balance: ${fmt(ethers.utils.formatEther(bal))} ETH`;
+          toast('Account changed');
+        });
+        window.ethereum.on('chainChanged', (_chainId)=>{
+          // Refresh provider context on chain changes
+          connect();
+          toast(`Network changed`);
+        });
+
+      }catch(err){
+        console.error(err);
+        toast(err?.message || 'Failed to connect');
+      }
+    }
+
+    /********************** UI NAV **********************/
+    const nav = $("nav");
+    nav.addEventListener('click', (e)=>{
+      const btn = e.target.closest('button');
+      if(!btn) return;
+      [...nav.querySelectorAll('button')].forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const target = btn.dataset.target;
+      for(const sec of ["register","pay","lookup","admin"]) $(sec).style.display = (sec===target?"block":"none");
+      $(target).classList.add('fade-in');
+      setTimeout(()=> $(target).classList.remove('fade-in'), 500);
+    });
+
+    /********************** ACTIONS **********************/
+    $("connect").addEventListener('click', connect);
+
+    $("btnWhoAmI").addEventListener('click', async ()=>{
+      try{ const a = await signer.getAddress(); $("regLabelAddr").value = a; toast("Wallet address filled"); }
+      catch{ toast("Connect wallet first"); }
+    });
+
+    $("btnRegister").addEventListener('click', async ()=>{
+      if(!contract){ toast('Connect wallet first'); return; }
+      const name = $("regName").value?.trim();
+      const label = $("regLabelAddr").value?.trim();
+      if(!name || !label){ toast('Enter name and address label'); return; }
+
+      setOutput('outRegister', 'Submitting transaction… <span class="loader"></span>');
+      try{
+        // NOTE: Contract stores msg.sender + name; the extra label is for UI/UX only
+        const tx = await contract.registerTaxpayer(name);
+        setOutput('outRegister', `⏳ Waiting for confirmation… <code>${tx.hash}</code>`);
+        await tx.wait();
+        const me = await signer.getAddress();
+        setOutput('outRegister', `🎉 Registered <b>${name}</b> for <code>${me}</code><br/><small>Label: ${label}</small>`);
+        toast('Registered successfully');
+      }catch(err){
+        console.error(err); setOutput('outRegister', `❌ ${err.message||err}`); toast('Tx failed');
+      }
+    });
+
+    $("btnMax").addEventListener('click', ()=>{
+      const v = parseFloat($("amt").value||0)+0.01; $("amt").value = v.toFixed(4);
+    });
+
+    $("btnPay").addEventListener('click', async ()=>{
+      if(!contract){ toast('Connect wallet first'); return; }
+      const amt = $("amt").value; if(!amt || Number(amt)<=0){ toast('Enter amount'); return; }
+      setOutput('outPay', 'Submitting payment… <span class="loader"></span>');
+      try{
+        const tx = await contract.payTax({ value: ethers.utils.parseEther(String(amt)) });
+        setOutput('outPay', `⏳ Waiting… <code>${tx.hash}</code>`);
+        await tx.wait();
+        setOutput('outPay', `✅ Paid ${amt} ETH`);
+        toast('Payment confirmed');
+      }catch(err){ console.error(err); setOutput('outPay', `❌ ${err.message||err}`); }
+    });
+
+    $("btnLookupMe").addEventListener('click', async ()=>{
+      try{ $("qAddr").value = await signer.getAddress(); toast('Using your wallet'); }
+      catch{ toast('Connect wallet first'); }
+    });
+
+    $("btnLookup").addEventListener('click', async ()=>{
+      if(!contract){ toast('Connect wallet first'); return; }
+      const addr = $("qAddr").value.trim(); if(!addr){ toast('Enter address'); return; }
+      setOutput('outLookup', 'Querying… <span class="loader"></span>');
+      try{
+        const res = await contract.getTaxpayer(addr);
+        const name = res[0]; const total = ethers.utils.formatEther(res[1]);
+        setOutput('outLookup', `👤 <b>${name||'—'}</b> • 💰 <b>${fmt(total)}</b> ETH total`);
+      }catch(err){ console.error(err); setOutput('outLookup', `❌ ${err.message||err}`); }
+    });
+
+    $("btnWithdraw").addEventListener('click', async ()=>{
+      if(!contract){ toast('Connect wallet first'); return; }
+      $("adminSpin").style.display = 'inline-block'; setOutput('outAdmin', 'Withdrawing…');
+      try{
+        const tx = await contract.withdraw();
+        setOutput('outAdmin', `⏳ Waiting… <code>${tx.hash}</code>`);
+        await tx.wait();
+        setOutput('outAdmin', '✅ Withdraw complete'); toast('Funds withdrawn');
+      }catch(err){ console.error(err); setOutput('outAdmin', `❌ ${err.message||err}`); }
+      $("adminSpin").style.display = 'none';
+    });
+
+    /********************** PRETTY BACKGROUND **********************/
+    const cvs = document.querySelector('#bg');
+    const ctx = cvs.getContext('2d');
+    let W, H, dots;
+    function resize(){ W = cvs.width = innerWidth; H = cvs.height = innerHeight; make(); }
+    function make(){
+      dots = Array.from({length: 80}, ()=>({
+        x: Math.random()*W, y: Math.random()*H, r: Math.random()*2+0.5,
+        vx: (Math.random()-.5)*0.6, vy:(Math.random()-.5)*0.6
+      }));
+    }
+    function loop(){
+      ctx.clearRect(0,0,W,H);
+      // gradient glow
+      const g = ctx.createRadialGradient(W*0.8,H*0.2,60,W*0.5,H*0.5,Math.max(W,H));
+      g.addColorStop(0,'rgba(0,229,255,0.08)'); g.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+      // lines
+      for(let i=0;i<dots.length;i++){
+        const a = dots[i]; a.x+=a.vx; a.y+=a.vy;
+        if(a.x<0||a.x>W) a.vx*=-1; if(a.y<0||a.y>H) a.vy*=-1;
+        for(let j=i+1;j<dots.length;j++){
+          const b = dots[j]; const dx=a.x-b.x, dy=a.y-b.y; const d= Math.hypot(dx,dy);
+          if(d<120){ ctx.strokeStyle=`rgba(173,216,230,${1-d/120})`; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+        }
+        ctx.beginPath(); ctx.arc(a.x,a.y,a.r,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.fill();
+      }
+      requestAnimationFrame(loop);
+    }
+    addEventListener('resize', resize); resize(); loop();
+
+    /********************** QUALITY-OF-LIFE **********************/
+    // Improve mobile scrolling aesthetics
+    document.addEventListener('touchmove', ()=>{}, {passive:true});
+
+    // Helpful tip if connection errors happen
+    console.log('%cTips if MetaMask does not connect:', 'color:#00e5ff; font-weight:700');
+    console.log('- Open this page via http(s) (VS Code Live Server, Vercel, Netlify).');
+    console.log('- Make sure you click the Connect button (user gesture required).');
+    console.log('- Check that the contract network matches your MetaMask network.');
+  </script>
+</body>
+</html>
